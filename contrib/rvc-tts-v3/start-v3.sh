@@ -40,7 +40,11 @@ else
     fi
     mkdir -p -- "$(dirname -- "$v3_log")"
     echo "Starting vcclient-server on ${v3_url}/ ..."
-    "$v3_bin" --port "$v3_port" >"$v3_log" 2>&1 &
+    set -- --port "$v3_port"
+    if [ -n "${V3_WEB_DIR:-}" ]; then
+        set -- "$@" --web-dir "$V3_WEB_DIR"
+    fi
+    "$v3_bin" "$@" >"$v3_log" 2>&1 &
     v3_pid=$!
     ready=0
     i=1
