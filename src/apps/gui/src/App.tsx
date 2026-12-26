@@ -82,7 +82,7 @@ export function App() {
   const loaded = useStore((s) => s.info !== null && s.settings !== null);
   const [dialog, setDialog] = useState<DialogName>(null);
   // 起動のたびに 1 回、案内を出す
-  const [welcome, setWelcome] = useState(true);
+  const [welcome, setWelcome] = useState(false);
   if (!ready) return null;
   return (
     <>
