@@ -1,0 +1,6 @@
+fastapi
+uvicorn
+websockets
+edge-tts
+numpy
+aiohttp
