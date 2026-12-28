@@ -69,6 +69,7 @@ pub struct Target {
     /// 行き着くカード (分からなければ None)。
     pub card: Option<u32>,
     /// 表示用の機器名。
+    node: Option<String>,
     pub label: String,
 }
 
@@ -220,6 +221,7 @@ impl System {
         Target {
             mode: Mode::Shared,
             card: node.and_then(|n| n.card),
+            node: Some(name.to_string()),
             label: node
                 .map(|n| n.description.clone())
                 .unwrap_or_else(|| fallback.to_string()),
@@ -240,6 +242,7 @@ impl System {
                 None => Target {
                     mode: Mode::Shared,
                     card: None,
+                    node: None,
                     label: "system default".into(),
                 },
             };
@@ -261,6 +264,7 @@ impl System {
         Target {
             mode: Mode::Direct,
             card: card.map(|c| c.index),
+            node: None,
             label: card
                 .map(|c| c.name.clone())
                 .unwrap_or_else(|| id.to_string()),
@@ -284,6 +288,13 @@ impl System {
         let same_card = a.card.is_some() && a.card == b.card;
         if !same_text && !same_card {
             return Ok(None);
+        }
+        if a.mode == Mode::Shared && b.mode == Mode::Shared {
+            if let (Some(na), Some(nb)) = (a.node.as_deref(), b.node.as_deref()) {
+                if na != nb {
+                    return Ok(None);
+                }
+            }
         }
         let name = &b.label;
         match (a.mode, b.mode) {
