@@ -86,14 +86,25 @@ class V3Manager:
             raise RuntimeError("v3 でモデルが選択されていません")
         orig_route = st.get("route") or {}
         orig_state = st.get("state") or "stopped"
-        need_switch = orig_route.get("input") != "ws" or orig_route.get("output") != "ws"
+        need_switch = (
+            orig_route.get("input") != "ws"
+            or orig_route.get("output") != "ws"
+            or orig_route.get("monitor_device") is not None
+        )
         switched = False
+        started_by_us = False
         try:
             if need_switch:
-                self._req("PUT", "/api/v1/route?wait_ms=10000", {"input": "ws", "output": "ws"}, timeout=15.0)
+                self._req(
+                    "PUT",
+                    "/api/v1/route?wait_ms=10000",
+                    {"input": "ws", "output": "ws", "monitor_device": None},
+                    timeout=15.0,
+                )
                 switched = True
             if orig_state != "running" or need_switch:
                 self._req("POST", "/api/v1/start?wait_ms=30000", timeout=35.0)
+                started_by_us = True
 
             ws_url = self.ws_url
             if self.token:
@@ -174,14 +185,14 @@ class V3Manager:
                     return np.zeros(0, dtype=np.int16), out_rate
                 return np.concatenate(chunks).astype(np.int16, copy=False), out_rate
         finally:
-            if switched:
-                restore = {}
-                for k in ("input", "output", "input_device", "output_device", "monitor_device"):
-                    if k in orig_route:
-                        restore[k] = orig_route[k]
-                try:
+            try:
+                if orig_state == "stopped" and (started_by_us or switched):
+                    self._req("POST", "/api/v1/stop?wait_ms=5000", timeout=10.0)
+                if switched:
+                    restore = {}
+                    for k in ("input", "output", "input_device", "output_device", "monitor_device"):
+                        if k in orig_route:
+                            restore[k] = orig_route[k]
                     self._req("PUT", "/api/v1/route?wait_ms=10000", restore, timeout=15.0)
-                    if orig_state == "stopped":
-                        self._req("POST", "/api/v1/stop?wait_ms=5000", timeout=10.0)
-                except Exception as e:
-                    logger.warning("[TTS-V3] failed to restore route: %s", e)
+            except Exception as e:
+                logger.warning("[TTS-V3] failed to restore route: %s", e)
