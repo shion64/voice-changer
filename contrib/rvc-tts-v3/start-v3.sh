@@ -38,7 +38,7 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
-trap 'cleanup; exit 130' INT TERM
+trap 'cleanup; exit 130' INT TERM HUP
 
 if curl -fsS --max-time 1 "$v3_status_url" >/dev/null 2>&1; then
     echo "vcclient-server already running on 127.0.0.1:${v3_port}"
@@ -53,7 +53,7 @@ else
     if [ -n "${V3_WEB_DIR:-}" ]; then
         set -- "$@" --web-dir "$V3_WEB_DIR"
     fi
-    (trap '' INT; exec "$v3_bin" "$@") >"$v3_log" 2>&1 &
+    "$base/.venv/bin/python" -c 'import os,sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' "$v3_bin" "$@" >"$v3_log" 2>&1 </dev/null &
     v3_pid=$!
     ready=0
     i=1
@@ -99,7 +99,7 @@ echo "v3 UI:  ${v3_url}/"
 echo "TTS UI: http://127.0.0.1:${tts_port}/tts"
 echo "Stop both with Ctrl+C."
 cd -- "$base"
-"$base/.venv/bin/python" -m uvicorn app:app --host "$tts_host" --port "$tts_port" &
+"$base/.venv/bin/python" -c 'import os,sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' "$base/.venv/bin/python" -m uvicorn app:app --host "$tts_host" --port "$tts_port" </dev/null &
 tts_pid=$!
 wait "$tts_pid" || true
 tts_pid=""

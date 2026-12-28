@@ -1,4 +1,5 @@
 import logging
+from contextlib import asynccontextmanager
 import os
 
 from fastapi import FastAPI
@@ -19,7 +20,13 @@ tts_origins = [x.strip() for x in raw_origins.split(",") if x.strip()]
 manager = V3Manager()
 tts = MMVC_Rest_TTS(manager)
 
-app = FastAPI()
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    yield
+    manager.restore_now(force=True)
+
+
+app = FastAPI(lifespan=lifespan)
 app.add_middleware(
     TrustedOriginMiddleware,
     allowed_origins=[],
