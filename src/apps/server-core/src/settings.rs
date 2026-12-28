@@ -292,7 +292,7 @@ impl GlobalSettings {
         }
         if rvcn::Backend::from_name(&self.backend).is_none() {
             return Err(ServerCoreError::invalid(
-                "backend must be one of cpu / tensorrt / directml / metal",
+                "backend must be one of cpu / tensorrt / directml / metal / rocm",
             ));
         }
         if rvcn::Precision::from_name(&self.precision).is_none() {

@@ -130,7 +130,7 @@ RVCN_API const char* rvcn_last_error(const rvcn_engine* e);
  * Threading: calls on one stream must not overlap; a stream may be moved between threads between calls, but GPU
  * backends are best created and used on one thread.  No C++ exception crosses the boundary.
  * =================================================================================================================== */
-enum { RVCN_BACKEND_CPU = 0, RVCN_BACKEND_TENSORRT = 1, RVCN_BACKEND_DIRECTML = 2, RVCN_BACKEND_METAL = 3, RVCN_BACKEND_COUNT = 4 };
+enum { RVCN_BACKEND_CPU = 0, RVCN_BACKEND_TENSORRT = 1, RVCN_BACKEND_DIRECTML = 2, RVCN_BACKEND_METAL = 3, RVCN_BACKEND_ROCM = 4, RVCN_BACKEND_COUNT = 5 };
 /* DEFAULT: the safe configuration of the backend.  GPU backends: everything in fp32.  CPU: fp32 arithmetic, weights of
  *          HuBERT and RMVPE stored in fp16 (lossless: those checkpoints are fp16).
  * FP32   : everything in fp32 (CPU: fp32 weight storage too).

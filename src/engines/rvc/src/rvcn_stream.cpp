@@ -199,6 +199,7 @@ struct Plugin {
 };
 std::mutex g_plugin_mutex;
 Plugin g_trt;
+Plugin g_rocm;
 
 // Returns a copy: the state may be rewritten by a later attempt on another thread.
 Plugin trt_plugin() {
@@ -246,6 +247,47 @@ Plugin trt_plugin() {
   return g_trt;
 }
 
+Plugin rocm_plugin() {
+  std::lock_guard<std::mutex> lock(g_plugin_mutex);
+  if (g_rocm.create) return g_rocm;
+  g_rocm.tried = true;
+  g_rocm.error.clear();
+#if defined(_WIN32) || defined(__APPLE__)
+  g_rocm.error = "the rocm backend is not part of this build";
+#else
+  const char* name = "librvcn_rocm.so";
+  std::vector<std::string> cand;
+  if (const char* d = std::getenv("RVCN_BACKEND_DIR"))
+    if (*d) cand.push_back(std::string(d) + "/" + name);
+  Dl_info di{};
+  if (dladdr(reinterpret_cast<void*>(&rvcn_stream_config_init), &di) && di.dli_fname) {
+    std::string f = di.dli_fname;
+    const size_t s = f.rfind(47);
+    if (s != std::string::npos) cand.push_back(f.substr(0, s + 1) + name);
+  }
+  cand.push_back(name);
+  std::string errs;
+  for (const std::string& c : cand) {
+    if (void* h = dlopen(c.c_str(), RTLD_NOW | RTLD_LOCAL)) {
+      auto ver = reinterpret_cast<int (*)(void)>(dlsym(h, "rvcn_rocm_iface_version"));
+      auto cr = reinterpret_cast<rvcn_backend_create_fn>(dlsym(h, "rvcn_rocm_create"));
+      if (ver && cr && ver() == RVCN_BACKEND_IFACE_VERSION) {
+        g_rocm.handle = h;
+        g_rocm.create = cr;
+        return g_rocm;
+      }
+      errs += c + ": not a matching rvc-native ROCm backend library; ";
+      dlclose(h);
+    } else {
+      const char* e = dlerror();
+      errs += std::string(e ? e : c + ": dlopen failed") + "; ";
+    }
+  }
+  g_rocm.error = "the rocm backend library (librvcn_rocm.so) could not be loaded: " + errs;
+#endif
+  return g_rocm;
+}
+
 // 1: usable, 0: not (why)
 int backend_status(int backend, std::string& why, rvcn_backend_create_fn* fn) {
   rvcn_backend_create_fn f = nullptr;
@@ -266,6 +308,12 @@ int backend_status(int backend, std::string& why, rvcn_backend_create_fn* fn) {
       why = "the directml backend is not part of this build (Windows builds only)";
 #endif
       break;
+    case RVCN_BACKEND_ROCM: {
+      const Plugin p = rocm_plugin();
+      if (!p.create) why = p.error;
+      f = p.create;
+      break;
+    }
     case RVCN_BACKEND_METAL:
 #ifdef RVCN_WITH_METAL
       f = rvcn_metal_create;
@@ -687,6 +735,7 @@ const char* rvcn_backend_name(int32_t backend) {
     case RVCN_BACKEND_TENSORRT: return "tensorrt";
     case RVCN_BACKEND_DIRECTML: return "directml";
     case RVCN_BACKEND_METAL: return "metal";
+    case RVCN_BACKEND_ROCM: return "rocm";
     default: return nullptr;
   }
 }
