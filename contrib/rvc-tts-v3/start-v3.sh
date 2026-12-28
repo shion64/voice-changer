@@ -17,10 +17,19 @@ v3_status_url="${v3_url}/api/v1/status"
 v3_log="${V3_LOG:-$HOME/.local/share/vcclient/logs/launcher-${v3_port}.log}"
 token_file="${RVC_TTS_LAN_TOKEN_FILE:-$HOME/.config/rvc-tts-lan-token}"
 v3_pid=""
+tts_pid=""
 
 cleanup() {
+    if [ -n "$tts_pid" ]; then
+        if kill -0 "$tts_pid" 2>/dev/null; then
+            kill -TERM "$tts_pid" 2>/dev/null || true
+            wait "$tts_pid" 2>/dev/null || true
+        fi
+        tts_pid=""
+    fi
     if [ -n "$v3_pid" ]; then
         if kill -0 "$v3_pid" 2>/dev/null; then
+            sleep 0.5
             echo "Stopping vcclient-server (pid=$v3_pid)..."
             kill "$v3_pid" 2>/dev/null || true
             wait "$v3_pid" 2>/dev/null || true
@@ -44,7 +53,7 @@ else
     if [ -n "${V3_WEB_DIR:-}" ]; then
         set -- "$@" --web-dir "$V3_WEB_DIR"
     fi
-    "$v3_bin" "$@" >"$v3_log" 2>&1 &
+    (trap '' INT; exec "$v3_bin" "$@") >"$v3_log" 2>&1 &
     v3_pid=$!
     ready=0
     i=1
@@ -90,4 +99,7 @@ echo "v3 UI:  ${v3_url}/"
 echo "TTS UI: http://127.0.0.1:${tts_port}/tts"
 echo "Stop both with Ctrl+C."
 cd -- "$base"
-"$base/.venv/bin/python" -m uvicorn app:app --host "$tts_host" --port "$tts_port"
+"$base/.venv/bin/python" -m uvicorn app:app --host "$tts_host" --port "$tts_port" &
+tts_pid=$!
+wait "$tts_pid" || true
+tts_pid=""
