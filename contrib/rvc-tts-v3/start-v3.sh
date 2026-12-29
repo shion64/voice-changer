@@ -12,9 +12,10 @@ v3_bin="${V3_BIN:-vcclient-server}"
 v3_port="${V3_PORT:-18889}"
 tts_host="${TTS_HOST:-127.0.0.1}"
 tts_port="${TTS_PORT:-18888}"
+v3_data_dir="${V3_DATA_DIR:-}"
 v3_url="http://127.0.0.1:${v3_port}"
 v3_status_url="${v3_url}/api/v1/status"
-v3_log="${V3_LOG:-$HOME/.local/share/vcclient/logs/launcher-${v3_port}.log}"
+v3_log="${V3_LOG:-${v3_data_dir:-$HOME/.local/share/vcclient}/logs/launcher-${v3_port}.log}"
 token_file="${RVC_TTS_LAN_TOKEN_FILE:-$HOME/.config/rvc-tts-lan-token}"
 v3_pid=""
 tts_pid=""
@@ -52,6 +53,9 @@ else
     set -- --port "$v3_port"
     if [ -n "${V3_WEB_DIR:-}" ]; then
         set -- "$@" --web-dir "$V3_WEB_DIR"
+    fi
+    if [ -n "$v3_data_dir" ]; then
+        set -- "$@" --data-dir "$v3_data_dir"
     fi
     "$base/.venv/bin/python" -c 'import os,sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' "$v3_bin" "$@" >"$v3_log" 2>&1 </dev/null &
     v3_pid=$!
